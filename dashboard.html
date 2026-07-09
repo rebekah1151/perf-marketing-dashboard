@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>마케팅 성과 대시보드</title>
+<style>
+  :root {
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-google: #2a78d6;
+    --series-meta: #e34948;
+    --series-naver: #1baf7a;
+    --series-revenue: #4a3aa7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-google: #3987e5;
+      --series-meta: #e66767;
+      --series-naver: #199e70;
+      --series-revenue: #9085e9;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    padding: 28px 32px 60px;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: var(--text-secondary); font-size: 13px; margin: 0 0 20px; }
+
+  .filters {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 20px; padding: 10px 14px; background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  .filters label { font-size: 12px; color: var(--text-secondary); margin-right: 4px; }
+  .filters select {
+    font-size: 13px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--page); color: var(--text-primary);
+  }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-bottom: 26px; }
+  .kpi-card {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px 18px;
+  }
+  .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .kpi-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi-delta { font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+  .budget-row {
+    display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.4fr; gap: 10px; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--grid); font-size: 12.5px;
+  }
+  .budget-row:last-child { border-bottom: none; }
+  .budget-row.head { color: var(--text-secondary); font-size: 11.5px; padding-bottom: 10px; }
+  .budget-input {
+    width: 100%; font-size: 12.5px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--page); color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .budget-row > div:nth-child(4) { display: flex; align-items: center; gap: 8px; }
+  .pacing-track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+  .pacing-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; background: var(--series-google); }
+  .pacing-fill.over { background: var(--series-meta); }
+  .pacing-text { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+  .panel {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px 20px; margin-bottom: 20px;
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .legend { display: flex; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .legend-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+  .axis-label { font-size: 10px; fill: var(--text-muted); }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--baseline); stroke-width: 1; }
+  .bar-label { font-size: 11px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .cat-label { font-size: 11px; fill: var(--text-secondary); }
+
+  .tooltip {
+    position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1);
+    font-size: 12px; padding: 6px 10px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    z-index: 10; white-space: nowrap;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; font-variant-numeric: normal; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 11.5px; }
+  tbody tr:hover { background: rgba(127,127,127,0.06); }
+</style>
+</head>
+<body>
+
+<h1>📊 마케팅 성과 대시보드</h1>
+<p class="subtitle">channel + appsflyer 데이터를 날짜/채널/캠페인/그룹/소재 기준으로 조인한 정적 스냅샷입니다.</p>
+
+<div class="filters">
+  <label>채널</label>
+  <select id="f-channel"><option value="">전체</option></select>
+  <label>캠페인</label>
+  <select id="f-campaign"><option value="">전체</option></select>
+</div>
+
+<div class="kpi-row" id="kpi-row"></div>
+
+<div class="panel">
+  <h2>예산 소진율 / 페이싱</h2>
+  <p class="subtitle" style="margin:0 0 12px">캠페인별 목표 예산을 입력하면 현재까지 누적 비용 대비 소진율을 계산합니다. 입력값은 저장되지 않고 새로고침 시 초기화됩니다.</p>
+  <div id="budget-panel"></div>
+</div>
+
+<div class="panel">
+  <h2>캠페인별 성과 (ROAS %)</h2>
+  <svg id="chart-campaign-roas" width="100%" height="260" viewBox="0 0 900 260"></svg>
+</div>
+
+<div class="panel">
+  <h2>채널별 성과</h2>
+  <div class="grid-3">
+    <div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-dot" style="background:var(--series-google)"></span>비용</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--series-revenue)"></span>구매매출</span>
+      </div>
+      <svg id="chart-channel-cost" width="100%" height="220" viewBox="0 0 340 220"></svg>
+    </div>
+    <div>
+      <div class="legend" id="legend-channel-share"></div>
+      <svg id="chart-channel-share" width="100%" height="220" viewBox="0 0 340 220"></svg>
+    </div>
+    <div>
+      <svg id="chart-channel-roas" width="100%" height="220" viewBox="0 0 340 220"></svg>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>소재별 성과 상세</h2>
+  <div style="overflow-x:auto">
+    <table id="creative-table">
+      <thead><tr>
+        <th style="text-align:left">채널</th><th style="text-align:left">캠페인</th><th style="text-align:left">소재</th>
+        <th>노출</th><th>클릭</th><th>비용</th><th>구매</th><th>구매매출</th><th>CTR</th><th>ROAS</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const RAW = [{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"논타겟","소재":"CRS_플러스멤버십_겨울_v1","노출":81365,"클릭":2503,"비용":418912,"회원가입":232,"구매":79,"구매매출":4207251,"클릭_af":2157,"회원가입_af":167,"구매_af":68,"구매매출_af":3562626,"CTR":0.0307626129,"CVR":0.0315621254,"CPC":167.3639632441,"ROAS":10.0432811665},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"논타겟","소재":"IMG_적립혜택_겨울_v2","노출":81419,"클릭":2547,"비용":454294,"회원가입":382,"구매":95,"구매매출":5622206,"클릭_af":2439,"회원가입_af":319,"구매_af":82,"구매매출_af":4729646,"CTR":0.0312826244,"CVR":0.0372987829,"CPC":178.3643502159,"ROAS":12.3756994369},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"논타겟","소재":"IMG_플러스멤버십_겨울_B_v1","노출":57143,"클릭":1576,"비용":254765,"회원가입":151,"구매":44,"구매매출":2595379,"클릭_af":1384,"회원가입_af":125,"구매_af":37,"구매매출_af":1872214,"CTR":0.0275799311,"CVR":0.0279187817,"CPC":161.6529187817,"ROAS":10.1873452005},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"논타겟","소재":"VID_플러스멤버십_겨울_A_v1","노출":74501,"클릭":1464,"비용":372882,"회원가입":142,"구매":43,"구매매출":2692197,"클릭_af":1414,"회원가입_af":102,"구매_af":33,"구매매출_af":1955228,"CTR":0.0196507429,"CVR":0.0293715847,"CPC":254.7008196721,"ROAS":7.2199703928},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"유사타겟","소재":"CRS_플러스멤버십_겨울_v1","노출":88942,"클릭":2651,"비용":500324,"회원가입":344,"구매":111,"구매매출":7252739,"클릭_af":2332,"회원가입_af":243,"구매_af":83,"구매매출_af":5629761,"CTR":0.029805941,"CVR":0.0418709921,"CPC":188.7302904564,"ROAS":14.4960845372},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"유사타겟","소재":"IMG_적립혜택_겨울_v2","노출":56828,"클릭":1978,"비용":359608,"회원가입":205,"구매":60,"구매매출":3292792,"클릭_af":1916,"회원가입_af":164,"구매_af":44,"구매매출_af":2541349,"CTR":0.0348067854,"CVR":0.0303336704,"CPC":181.8038422649,"ROAS":9.1566149808},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"유사타겟","소재":"IMG_플러스멤버십_겨울_B_v1","노출":63394,"클릭":1439,"비용":316168,"회원가입":212,"구매":62,"구매매출":3766568,"클릭_af":1255,"회원가입_af":182,"구매_af":44,"구매매출_af":3012070,"CTR":0.0226993091,"CVR":0.043085476,"CPC":219.7136900625,"ROAS":11.9131853951},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_01_플러스가입","캠페인목적":"플러스가입","그룹":"유사타겟","소재":"VID_플러스멤버십_겨울_A_v1","노출":77188,"클릭":1544,"비용":378327,"회원가입":157,"구매":31,"구매매출":1562454,"클릭_af":1332,"회원가입_af":119,"구매_af":25,"구매매출_af":1244673,"CTR":0.0200031093,"CVR":0.0200777202,"CPC":245.0304404145,"ROAS":4.1299034962},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_02_리타겟팅","캠페인목적":"리타겟팅","그룹":"리마케팅","소재":"CRS_특가_겨울_v1","노출":29159,"클릭":1155,"비용":172031,"회원가입":127,"구매":49,"구매매출":3019696,"클릭_af":998,"회원가입_af":101,"구매_af":38,"구매매출_af":2779030,"CTR":0.0396104119,"CVR":0.0424242424,"CPC":148.9445887446,"ROAS":17.5532084334},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_02_리타겟팅","캠페인목적":"리타겟팅","그룹":"리마케팅","소재":"IMG_할인쿠폰_겨울_B_v1","노출":31588,"클릭":1190,"비용":194032,"회원가입":122,"구매":40,"구매매출":2179781,"클릭_af":1165,"회원가입_af":99,"구매_af":35,"구매매출_af":1963467,"CTR":0.0376725339,"CVR":0.0336134454,"CPC":163.0521008403,"ROAS":11.2341314835},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_02_리타겟팅","캠페인목적":"리타겟팅","그룹":"리마케팅","소재":"VID_할인쿠폰_겨울_A_v1","노출":42768,"클릭":1283,"비용":243183,"회원가입":171,"구매":72,"구매매출":3602255,"클릭_af":1256,"회원가입_af":138,"구매_af":50,"구매매출_af":2629265,"CTR":0.0299990647,"CVR":0.0561184723,"CPC":189.5424785659,"ROAS":14.8129392268},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"논타겟","소재":"CRS_할인쿠폰_겨울_v1","노출":60809,"클릭":1116,"비용":385020,"회원가입":127,"구매":37,"구매매출":2334744,"클릭_af":958,"회원가입_af":110,"구매_af":31,"구매매출_af":1743965,"CTR":0.0183525465,"CVR":0.0331541219,"CPC":345.0,"ROAS":6.0639551192},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"논타겟","소재":"IMG_적립혜택_겨울_B_v1","노출":79578,"클릭":2036,"비용":486459,"회원가입":186,"구매":50,"구매매출":2910286,"클릭_af":1735,"회원가입_af":168,"구매_af":43,"구매매출_af":2603686,"CTR":0.0255849607,"CVR":0.0245579568,"CPC":238.9287819253,"ROAS":5.982592572},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"논타겟","소재":"VID_적립혜택_겨울_A_v1","노출":84253,"클릭":1807,"비용":463500,"회원가입":131,"구매":63,"구매매출":4708190,"클릭_af":1606,"회원가입_af":110,"구매_af":51,"구매매출_af":3541012,"CTR":0.0214473075,"CVR":0.0348644162,"CPC":256.5024903154,"ROAS":10.1579072276},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"유사타겟","소재":"CRS_할인쿠폰_겨울_v1","노출":51053,"클릭":1376,"비용":250347,"회원가입":153,"구매":72,"구매매출":3639127,"클릭_af":1212,"회원가입_af":129,"구매_af":52,"구매매출_af":2721286,"CTR":0.0269523828,"CVR":0.0523255814,"CPC":181.9382267442,"ROAS":14.5363315718},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"유사타겟","소재":"IMG_적립혜택_겨울_B_v1","노출":89174,"클릭":2429,"비용":478313,"회원가입":220,"구매":66,"구매매출":3643008,"클릭_af":2171,"회원가입_af":182,"구매_af":48,"구매매출_af":2791439,"CTR":0.0272388813,"CVR":0.0271716756,"CPC":196.9176615891,"ROAS":7.6163683613},{"일":"2025-01-01","채널":"구글","채널분류":"외부","캠페인":"GGL_CMP_03_첫구매","캠페인목적":"첫구매","그룹":"유사타겟","소재":"VID_적립혜택_겨울_A_v1","노출":67730,"클릭":1743,"비용":337507,"회원가입":191,"구매":71,"구매매출":3891289,"클릭_af":1603,"회원가입_af":164,"구매_af":51,"구매매출_af":3056453,"CTR":0.0257345342,"CVR":0.040734366,"CPC":193.6356855995,"ROAS":11.5295060547},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_01_브랜드KW","캠페인목적":"브랜드KW","그룹":"논타겟","소재":"TXT_플러스멤버십_겨울_A_v1","노출":7898,"클릭":1239,"비용":66649,"회원가입":254,"구매":152,"구매매출":11152589,"클릭_af":1122,"회원가입_af":178,"구매_af":105,"구매매출_af":10098137,"CTR":0.1568751583,"CVR":0.1226795803,"CPC":53.792574657,"ROAS":167.3331782922},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_02_일반KW","캠페인목적":"일반KW","그룹":"논타겟","소재":"TXT_플러스멤버십_겨울_B_v1","노출":19519,"클릭":1306,"비용":140507,"회원가입":155,"구매":69,"구매매출":5313564,"클릭_af":1179,"회원가입_af":129,"구매_af":49,"구매매출_af":4863372,"CTR":0.0669091654,"CVR":0.0528330781,"CPC":107.5857580398,"ROAS":37.8170767293},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_02_일반KW","캠페인목적":"일반KW","그룹":"논타겟","소재":"TXT_할인쿠폰_겨울_A_v1","노출":19567,"클릭":1628,"비용":177486,"회원가입":266,"구매":80,"구매매출":4284064,"클릭_af":1449,"회원가입_af":238,"구매_af":68,"구매매출_af":3858860,"CTR":0.0832013083,"CVR":0.0491400491,"CPC":109.0208845209,"ROAS":24.1374756319},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"CRS_신상품_겨울_v1","노출":7946,"클릭":388,"비용":51456,"회원가입":30,"구매":18,"구매매출":1925152,"클릭_af":378,"회원가입_af":22,"구매_af":14,"구매매출_af":1547692,"CTR":0.0488295998,"CVR":0.0463917526,"CPC":132.618556701,"ROAS":37.4135572139},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"IMG_배송혜택_겨울_A_v1","노출":8226,"클릭":618,"비용":73989,"회원가입":72,"구매":36,"구매매출":3650648,"클릭_af":551,"회원가입_af":65,"구매_af":30,"구매매출_af":3290889,"CTR":0.0751276441,"CVR":0.0582524272,"CPC":119.7233009709,"ROAS":49.3404154672},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"VID_적립혜택_겨울_B_v1","노출":8008,"클릭":402,"비용":71428,"회원가입":29,"구매":24,"구매매출":2560870,"클릭_af":353,"회원가입_af":25,"구매_af":18,"구매매출_af":2007952,"CTR":0.0501998002,"CVR":0.0597014925,"CPC":177.6815920398,"ROAS":35.8524668197},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"CRS_신상품_겨울_v1","노출":11509,"클릭":761,"비용":100983,"회원가입":80,"구매":51,"구매매출":3696320,"클릭_af":712,"회원가입_af":61,"구매_af":38,"구매매출_af":3319602,"CTR":0.0661221653,"CVR":0.0670170828,"CPC":132.6977660972,"ROAS":36.6033886892},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"IMG_배송혜택_겨울_A_v1","노출":14497,"클릭":866,"비용":136352,"회원가입":63,"구매":56,"구매매출":4322631,"클릭_af":844,"회원가입_af":47,"구매_af":39,"구매매출_af":3506770,"CTR":0.0597364972,"CVR":0.064665127,"CPC":157.4503464203,"ROAS":31.7019992373},{"일":"2025-01-01","채널":"네이버","채널분류":"자체","캠페인":"NVR_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"VID_적립혜택_겨울_B_v1","노출":12792,"클릭":664,"비용":106684,"회원가입":64,"구매":41,"구매매출":3873020,"클릭_af":586,"회원가입_af":54,"구매_af":27,"구매매출_af":3541376,"CTR":0.0519074422,"CVR":0.061746988,"CPC":160.6686746988,"ROAS":36.3036631547},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_01_신규유저","캠페인목적":"신규유저","그룹":"논타겟","소재":"CRS_플러스멤버십_겨울_v1","노출":50039,"클릭":702,"비용":189131,"회원가입":61,"구매":13,"구매매출":729543,"클릭_af":646,"회원가입_af":43,"구매_af":11,"구매매출_af":653353,"CTR":0.0140290573,"CVR":0.0185185185,"CPC":269.4173789174,"ROAS":3.8573422654},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_01_신규유저","캠페인목적":"신규유저","그룹":"논타겟","소재":"IMG_적립혜택_겨울_B_v1","노출":59715,"클릭":1068,"비용":299375,"회원가입":56,"구매":11,"구매매출":486377,"클릭_af":1027,"회원가입_af":42,"구매_af":7,"구매매출_af":396012,"CTR":0.0178849535,"CVR":0.0102996255,"CPC":280.313670412,"ROAS":1.6246413361},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_01_신규유저","캠페인목적":"신규유저","그룹":"논타겟","소재":"VID_플러스멤버십_겨울_A_v1","노출":66218,"클릭":1118,"비용":275075,"회원가입":91,"구매":24,"구매매출":979712,"클릭_af":964,"회원가입_af":72,"구매_af":18,"구매매출_af":801478,"CTR":0.0168836268,"CVR":0.0214669052,"CPC":246.042039356,"ROAS":3.5616177406},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_02_룩얼라이크","캠페인목적":"룩얼라이크","그룹":"유사타겟","소재":"CRS_특가_겨울_v1","노출":67264,"클릭":1268,"비용":287277,"회원가입":112,"구매":20,"구매매출":1048405,"클릭_af":1160,"회원가입_af":99,"구매_af":14,"구매매출_af":966381,"CTR":0.0188510942,"CVR":0.0157728707,"CPC":226.559148265,"ROAS":3.6494567961},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_02_룩얼라이크","캠페인목적":"룩얼라이크","그룹":"유사타겟","소재":"IMG_할인쿠폰_겨울_B_v1","노출":45103,"클릭":950,"비용":186023,"회원가입":69,"구매":21,"구매매출":1308093,"클릭_af":876,"회원가입_af":59,"구매_af":14,"구매매출_af":1023332,"CTR":0.0210629005,"CVR":0.0221052632,"CPC":195.8136842105,"ROAS":7.0318885299},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_02_룩얼라이크","캠페인목적":"룩얼라이크","그룹":"유사타겟","소재":"VID_플러스멤버십_겨울_A_v1","노출":67273,"클릭":1520,"비용":321956,"회원가입":93,"구매":23,"구매매출":1001188,"클릭_af":1371,"회원가입_af":66,"구매_af":17,"구매매출_af":928016,"CTR":0.022594503,"CVR":0.0151315789,"CPC":211.8131578947,"ROAS":3.1097044317},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"CRS_신상품_겨울_v1","노출":14012,"클릭":377,"비용":48788,"회원가입":20,"구매":12,"구매매출":1046746,"클릭_af":324,"회원가입_af":14,"구매_af":8,"구매매출_af":958803,"CTR":0.0269055096,"CVR":0.0318302387,"CPC":129.4111405836,"ROAS":21.4549889317},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"IMG_배송혜택_겨울_A_v1","노출":11782,"클릭":223,"비용":51366,"회원가입":13,"구매":5,"구매매출":288940,"클릭_af":215,"회원가입_af":9,"구매_af":4,"구매매출_af":245619,"CTR":0.018927177,"CVR":0.0224215247,"CPC":230.3408071749,"ROAS":5.6251216758},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"VIP","소재":"VID_적립혜택_겨울_B_v1","노출":14986,"클릭":368,"비용":63515,"회원가입":25,"구매":10,"구매매출":778240,"클릭_af":324,"회원가입_af":19,"구매_af":8,"구매매출_af":609361,"CTR":0.0245562525,"CVR":0.027173913,"CPC":172.5951086957,"ROAS":12.2528536566},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"CRS_신상품_겨울_v1","노출":29677,"클릭":570,"비용":131336,"회원가입":27,"구매":13,"구매매출":1094330,"클릭_af":547,"회원가입_af":19,"구매_af":10,"구매매출_af":851501,"CTR":0.0192067931,"CVR":0.0228070175,"CPC":230.4140350877,"ROAS":8.3322927453},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"IMG_배송혜택_겨울_A_v1","노출":32248,"클릭":926,"비용":128373,"회원가입":41,"구매":24,"구매매출":1857574,"클릭_af":860,"회원가입_af":37,"구매_af":19,"구매매출_af":1340505,"CTR":0.0287149591,"CVR":0.0259179266,"CPC":138.63174946,"ROAS":14.4701300118},{"일":"2025-01-01","채널":"메타","채널분류":"외부","캠페인":"META_CMP_03_재구매","캠페인목적":"재구매","그룹":"윈백","소재":"VID_적립혜택_겨울_B_v1","노출":31244,"클릭":643,"비용":139801,"회원가입":45,"구매":17,"구매매출":979852,"클릭_af":555,"회원가입_af":36,"구매_af":12,"구매매출_af":829948,"CTR":0.0205799514,"CVR":0.0264385692,"CPC":217.4199066874,"ROAS":7.0089055157}];
+
+const seriesColor = { "구글": "var(--series-google)", "메타": "var(--series-meta)", "네이버": "var(--series-naver)" };
+const seriesColorResolved = {}; // filled after mount since CSS vars need computed value
+
+const tooltip = document.getElementById('tooltip');
+function showTip(evt, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.left = (evt.clientX + 14) + 'px';
+  tooltip.style.top = (evt.clientY + 14) + 'px';
+  tooltip.style.opacity = 1;
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+function svgEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+// ── filters ──────────────────────────
+const channels = [...new Set(RAW.map(r => r["채널"]))];
+const campaigns = [...new Set(RAW.map(r => r["캠페인"]))];
+const chSel = document.getElementById('f-channel');
+const cpSel = document.getElementById('f-campaign');
+channels.forEach(c => chSel.appendChild(new Option(c, c)));
+campaigns.forEach(c => cpSel.appendChild(new Option(c, c)));
+
+function currentData() {
+  return RAW.filter(r =>
+    (!chSel.value || r["채널"] === chSel.value) &&
+    (!cpSel.value || r["캠페인"] === cpSel.value)
+  );
+}
+
+function sum(rows, key) { return rows.reduce((a, r) => a + (r[key] || 0), 0); }
+
+function metrics(rows) {
+  const cost = sum(rows, '비용'), rev = sum(rows, '구매매출');
+  return {
+    노출: sum(rows, '노출'),
+    클릭: sum(rows, '클릭'),
+    비용: cost,
+    구매: sum(rows, '구매'),
+    ROAS: cost ? rev / cost * 100 : null,
+  };
+}
+
+function deltaBadge(curr, prev) {
+  if (prev === null || curr === null || !prev) return '<span class="kpi-delta">-</span>';
+  const pct = (curr - prev) / prev * 100;
+  const arrow = pct >= 0 ? '▲' : '▼';
+  return `<span class="kpi-delta">${arrow} ${Math.abs(pct).toFixed(1)}% (전일 대비)</span>`;
+}
+
+function renderKPI(rows) {
+  const dates = [...new Set(rows.map(r => r['일']))].sort();
+  const latest = dates[dates.length - 1];
+  const prevDate = dates.length > 1 ? dates[dates.length - 2] : null;
+  const latestRows = rows.filter(r => r['일'] === latest);
+  const prevRows = prevDate ? rows.filter(r => r['일'] === prevDate) : [];
+  const curr = metrics(latestRows);
+  const prev = prevDate ? metrics(prevRows) : null;
+
+  const kpis = [
+    ['노출', fmt(curr.노출), prev ? deltaBadge(curr.노출, prev.노출) : '<span class="kpi-delta">-</span>'],
+    ['클릭', fmt(curr.클릭), prev ? deltaBadge(curr.클릭, prev.클릭) : '<span class="kpi-delta">-</span>'],
+    ['비용', '₩' + fmt(curr.비용), prev ? deltaBadge(curr.비용, prev.비용) : '<span class="kpi-delta">-</span>'],
+    ['구매', fmt(curr.구매), prev ? deltaBadge(curr.구매, prev.구매) : '<span class="kpi-delta">-</span>'],
+    ['구매매출', '₩' + fmt(sum(latestRows, '구매매출')), prev ? deltaBadge(sum(latestRows,'구매매출'), sum(prevRows,'구매매출')) : '<span class="kpi-delta">-</span>'],
+    ['ROAS', curr.ROAS !== null ? Math.round(curr.ROAS) + '%' : '-', prev ? deltaBadge(curr.ROAS, prev.ROAS) : '<span class="kpi-delta">-</span>'],
+  ];
+  const row = document.getElementById('kpi-row');
+  row.innerHTML = '';
+  kpis.forEach(([label, value, delta]) => {
+    const card = document.createElement('div');
+    card.className = 'kpi-card';
+    card.innerHTML = `<div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>${delta}`;
+    row.appendChild(card);
+  });
+}
+
+// ── 예산 소진율 / 페이싱 (세션 한정 입력, 저장하지 않음) ──
+const budgetTargets = {};
+function renderBudget(rows) {
+  const container = document.getElementById('budget-panel');
+  const groups = groupBy(rows, '캠페인');
+  const keys = Object.keys(groups).sort();
+  container.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'budget-row head';
+  head.innerHTML = `<div>캠페인</div><div>누적 비용</div><div>목표 예산</div><div>소진율</div>`;
+  container.appendChild(head);
+
+  keys.forEach(k => {
+    const cost = sum(groups[k], '비용');
+    const row = document.createElement('div');
+    row.className = 'budget-row';
+
+    const nameEl = document.createElement('div');
+    nameEl.textContent = k;
+
+    const costEl = document.createElement('div');
+    costEl.textContent = '₩' + fmt(cost);
+
+    const inputWrap = document.createElement('div');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'budget-input';
+    input.placeholder = '목표 예산 입력';
+    input.value = budgetTargets[k] ?? '';
+    inputWrap.appendChild(input);
+
+    const pacingWrap = document.createElement('div');
+    function renderPacing() {
+      const target = Number(input.value);
+      if (!target) {
+        pacingWrap.innerHTML = `<span class="pacing-text">목표 미입력</span>`;
+        return;
+      }
+      budgetTargets[k] = target;
+      const pct = cost / target * 100;
+      const over = pct > 100;
+      pacingWrap.innerHTML = `
+        <div class="pacing-track"><div class="pacing-fill ${over ? 'over' : ''}" style="width:${Math.min(pct,100)}%"></div></div>
+        <span class="pacing-text">${pct.toFixed(0)}%</span>`;
+    }
+    input.addEventListener('input', renderPacing);
+    renderPacing();
+
+    row.appendChild(nameEl);
+    row.appendChild(costEl);
+    row.appendChild(inputWrap);
+    row.appendChild(pacingWrap);
+    container.appendChild(row);
+  });
+}
+
+function groupBy(rows, key) {
+  const map = {};
+  rows.forEach(r => {
+    const k = r[key];
+    if (!map[k]) map[k] = [];
+    map[k].push(r);
+  });
+  return map;
+}
+
+// grouped bar: 비용 vs 구매매출 by 채널
+function renderChannelCost(rows) {
+  const svg = document.getElementById('chart-channel-cost');
+  svg.innerHTML = '';
+  const groups = groupBy(rows, '채널');
+  const keys = Object.keys(groups);
+  const W = 340, H = 220, padL = 44, padB = 26, padT = 10;
+  const plotW = W - padL - 10, plotH = H - padT - padB;
+  const maxVal = Math.max(1, ...keys.flatMap(k => [sum(groups[k], '비용'), sum(groups[k], '구매매출')]));
+  const bandW = plotW / keys.length;
+  const barW = bandW * 0.3;
+
+  [0, 0.5, 1].forEach(t => {
+    const y = padT + plotH * (1 - t);
+    svg.appendChild(svgEl('line', { x1: padL, x2: W - 10, y1: y, y2: y, class: 'grid-line' }));
+    const lbl = svgEl('text', { x: padL - 6, y: y + 3, class: 'axis-label', 'text-anchor': 'end' });
+    lbl.textContent = fmt(maxVal * t / 1000) + 'k';
+    svg.appendChild(lbl);
+  });
+
+  keys.forEach((k, i) => {
+    const cost = sum(groups[k], '비용'), rev = sum(groups[k], '구매매출');
+    const cx = padL + bandW * i + bandW / 2;
+    [['비용', cost, 'var(--series-google)', -1], ['구매매출', rev, 'var(--series-revenue)', 1]].forEach(([label, val, color, dir]) => {
+      const h = (val / maxVal) * plotH;
+      const x = cx + dir * (barW / 2 + 2) - barW / 2;
+      const y = padT + plotH - h;
+      const rect = svgEl('rect', { x, y, width: barW, height: Math.max(h,1), rx: 4, fill: color });
+      rect.addEventListener('mousemove', e => showTip(e, `${k} · ${label}<br><b>₩${fmt(val)}</b>`));
+      rect.addEventListener('mouseleave', hideTip);
+      svg.appendChild(rect);
+    });
+    const lbl = svgEl('text', { x: cx, y: H - 8, class: 'cat-label', 'text-anchor': 'middle' });
+    lbl.textContent = k;
+    svg.appendChild(lbl);
+  });
+  svg.appendChild(svgEl('line', { x1: padL, x2: W - 10, y1: padT + plotH, y2: padT + plotH, class: 'baseline' }));
+}
+
+// share bar (horizontal 100% stacked-ish simple bars) for cost share by channel
+function renderChannelShare(rows) {
+  const svg = document.getElementById('chart-channel-share');
+  svg.innerHTML = '';
+  const legend = document.getElementById('legend-channel-share');
+  legend.innerHTML = '';
+  const groups = groupBy(rows, '채널');
+  const keys = Object.keys(groups);
+  const total = sum(rows, '비용') || 1;
+  const W = 340, H = 220, padL = 10, padR = 10, barH = 30, gap = 14;
+  let y = 20;
+  keys.forEach(k => {
+    const cost = sum(groups[k], '비용');
+    const pct = cost / total * 100;
+    const color = seriesColor[k] || 'var(--series-google)';
+    const w = (W - padL - padR) * (pct / 100);
+    const rect = svgEl('rect', { x: padL, y, width: Math.max(w,2), height: barH, rx: 6, fill: color });
+    rect.addEventListener('mousemove', e => showTip(e, `${k}<br><b>${pct.toFixed(1)}%</b> · ₩${fmt(cost)}`));
+    rect.addEventListener('mouseleave', hideTip);
+    svg.appendChild(rect);
+    const lbl = svgEl('text', { x: padL + 6, y: y + barH/2 + 4, fill: '#fff', 'font-size': 12 });
+    lbl.textContent = `${k} ${pct.toFixed(0)}%`;
+    if (w > 60) svg.appendChild(lbl);
+    y += barH + gap;
+
+    const li = document.createElement('span');
+    li.className = 'legend-item';
+    li.innerHTML = `<span class="legend-dot" style="background:${color}"></span>${k}`;
+    legend.appendChild(li);
+  });
+}
+
+// ROAS by channel, horizontal bars
+function renderChannelRoas(rows) {
+  const svg = document.getElementById('chart-channel-roas');
+  svg.innerHTML = '';
+  const groups = groupBy(rows, '채널');
+  const keys = Object.keys(groups);
+  const data = keys.map(k => {
+    const cost = sum(groups[k], '비용'), rev = sum(groups[k], '구매매출');
+    return { k, roas: cost ? rev / cost * 100 : 0 };
+  }).sort((a,b) => a.roas - b.roas);
+  const W = 340, H = 220, padL = 60, padR = 40, padT = 10, padB = 10;
+  const rowH = (H - padT - padB) / data.length;
+  const maxVal = Math.max(1, ...data.map(d => d.roas));
+  const title = svgEl('text', { x: 0, y: -0, class: 'axis-label' });
+  data.forEach((d, i) => {
+    const y = padT + i * rowH + rowH * 0.2;
+    const barH = rowH * 0.6;
+    const w = (W - padL - padR) * (d.roas / maxVal);
+    const color = seriesColor[d.k] || 'var(--series-google)';
+    const rect = svgEl('rect', { x: padL, y, width: Math.max(w,2), height: barH, rx: 4, fill: color });
+    rect.addEventListener('mousemove', e => showTip(e, `${d.k}<br><b>ROAS ${d.roas.toFixed(0)}%</b>`));
+    rect.addEventListener('mouseleave', hideTip);
+    svg.appendChild(rect);
+    const lbl = svgEl('text', { x: padL - 6, y: y + barH/2 + 4, class: 'cat-label', 'text-anchor': 'end' });
+    lbl.textContent = d.k;
+    svg.appendChild(lbl);
+    const vlbl = svgEl('text', { x: padL + w + 6, y: y + barH/2 + 4, class: 'bar-label' });
+    vlbl.textContent = d.roas.toFixed(0) + '%';
+    svg.appendChild(vlbl);
+  });
+}
+
+// campaign ROAS, colored by channel
+function renderCampaignRoas(rows) {
+  const svg = document.getElementById('chart-campaign-roas');
+  svg.innerHTML = '';
+  const groups = groupBy(rows, '캠페인');
+  const data = Object.keys(groups).map(k => {
+    const cost = sum(groups[k], '비용'), rev = sum(groups[k], '구매매출');
+    return { k, roas: cost ? rev / cost * 100 : 0, channel: groups[k][0]['채널'] };
+  }).sort((a,b) => b.roas - a.roas);
+  const W = 900, H = 260, padL = 220, padR = 60, padT = 10, padB = 10;
+  const rowH = (H - padT - padB) / data.length;
+  const maxVal = Math.max(1, ...data.map(d => d.roas));
+  data.forEach((d, i) => {
+    const y = padT + i * rowH + rowH * 0.22;
+    const barH = rowH * 0.56;
+    const w = (W - padL - padR) * (d.roas / maxVal);
+    const color = seriesColor[d.channel] || 'var(--series-google)';
+    const rect = svgEl('rect', { x: padL, y, width: Math.max(w,2), height: barH, rx: 4, fill: color });
+    rect.addEventListener('mousemove', e => showTip(e, `${d.k} (${d.channel})<br><b>ROAS ${d.roas.toFixed(0)}%</b>`));
+    rect.addEventListener('mouseleave', hideTip);
+    svg.appendChild(rect);
+    const lbl = svgEl('text', { x: padL - 8, y: y + barH/2 + 4, class: 'cat-label', 'text-anchor': 'end' });
+    lbl.textContent = d.k;
+    svg.appendChild(lbl);
+    const vlbl = svgEl('text', { x: padL + w + 6, y: y + barH/2 + 4, class: 'bar-label' });
+    vlbl.textContent = d.roas.toFixed(0) + '%';
+    svg.appendChild(vlbl);
+  });
+}
+
+function renderTable(rows) {
+  const tbody = document.querySelector('#creative-table tbody');
+  tbody.innerHTML = '';
+  [...rows].sort((a,b) => b['구매매출'] - a['구매매출']).forEach(r => {
+    const ctr = r['노출'] ? (r['클릭'] / r['노출'] * 100).toFixed(2) + '%' : '-';
+    const roas = r['비용'] ? (r['구매매출'] / r['비용'] * 100).toFixed(0) + '%' : '-';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r['채널']}</td><td>${r['캠페인']}</td><td>${r['소재']}</td>
+      <td>${fmt(r['노출'])}</td><td>${fmt(r['클릭'])}</td><td>₩${fmt(r['비용'])}</td>
+      <td>${fmt(r['구매'])}</td><td>₩${fmt(r['구매매출'])}</td><td>${ctr}</td><td>${roas}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderAll() {
+  const rows = currentData();
+  renderKPI(rows);
+  renderBudget(rows);
+  renderChannelCost(rows);
+  renderChannelShare(rows);
+  renderChannelRoas(rows);
+  renderCampaignRoas(rows);
+  renderTable(rows);
+}
+
+chSel.addEventListener('change', renderAll);
+cpSel.addEventListener('change', renderAll);
+renderAll();
+</script>
+</body>
+</html>
